@@ -4,8 +4,8 @@ A cassette is meant to be handed to someone else or committed to a repo, so a
 credential must not survive the trip to the filesystem. Two rules:
 
 * a header is sensitive if it is ``Authorization``, ``Proxy-Authorization``, any
-  ``*-key`` header (``X-Api-Key``, ``x-goog-key``, ...), or one of a short list
-  of auth twins;
+  ``*-key`` header (``X-Api-Key``, ``x-goog-key``, ...), ``Cookie`` or
+  ``Set-Cookie``, or one of a short list of auth twins;
 * a query parameter is sensitive if its name mentions a key, token, secret or
   password.
 
@@ -31,6 +31,10 @@ _SENSITIVE_HEADERS = frozenset(
         "x-auth-token",
         "x-goog-api-key",
         "x-amz-security-token",
+        # A session cookie is an auth header that happens to wear a different
+        # name; a cassette carrying one is not safe to hand to anyone.
+        "cookie",
+        "set-cookie",
     )
 )
 

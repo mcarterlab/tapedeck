@@ -18,6 +18,7 @@ def _bucket():
         "unpriced": 0,
         "unmeasured": 0,
         "no_usage": 0,
+        "partial": 0,
     }
 
 
@@ -27,8 +28,11 @@ def _add(dest, row):
     dest["exchanges"] += 1
     dest["tokens_in"] += tokens_in
     dest["tokens_out"] += tokens_out
-    if row.get("usage_kind") in (None, usage_mod.ABSENT):
+    usage_kind = row.get("usage_kind") or usage_mod.ABSENT
+    if usage_kind == usage_mod.ABSENT:
         dest["no_usage"] += 1
+    elif usage_kind == usage_mod.PARTIAL:
+        dest["partial"] += 1
     cost = row.get("cost_usd")
     kind = row.get("cost_kind")
     if cost is None:
@@ -120,7 +124,15 @@ def render_text(summary, label=""):
         "%-28s %5s %9s %9s %11s  %s" % ("model", "ex", "tok in", "tok out", "cost", "usage")
     )
     for item in summary["models"]:
-        note = "measured" if not item["no_usage"] else "no usage %d" % item["no_usage"]
+        notes = []
+        measured_here = item["exchanges"] - item["no_usage"] - item["partial"]
+        if measured_here:
+            notes.append("%d measured" % measured_here)
+        if item["partial"]:
+            notes.append("%d partial" % item["partial"])
+        if item["no_usage"]:
+            notes.append("%d absent" % item["no_usage"])
+        note = ", ".join(notes) or "no usage"
         lines.append(
             "%-28s %5d %9d %9d %11s  %s"
             % (

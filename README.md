@@ -101,43 +101,48 @@ This is the whole design in four lines.
   back as received. The copy on disk is that same payload.
 
 Credentials are redacted before anything is written: `Authorization`,
-`Proxy-Authorization` and any `*-key` header become `REDACTED`, as do query
-parameters whose names mention a key, token or secret. A cassette is meant to
-be safe to commit — gate 3 below checks the shipped one.
+`Proxy-Authorization`, any `*-key` header, and `Cookie` / `Set-Cookie` become
+`REDACTED`, as do query parameters whose names mention a key, token or secret.
+A cassette is meant to be safe to commit — gate 3 below checks the shipped one.
 
 ## Verification
 
-    python -m unittest discover -s tests      # 46 tests
+    python -m unittest discover -s tests      # 52 tests
     python tools/drill.py                     # record -> kill upstream -> replay
     python tools/gates.py                     # every gate, CI runs this
     python tools/build_demo.py --check        # page + figure match the cassette
 
-The drill is the one that matters: it starts a stub endpoint, records three
-exchanges through the proxy (one JSON, one SSE stream, one more JSON), kills
-the endpoint so the port refuses connections, starts replay, and compares
-status, headers and payload bytes for every response. It also asserts the
-redaction grep over the whole cassette tree finds nothing, and that a request
-that was never recorded gets a loud 409 with near misses:
+The drill is the one that matters: it starts a stub endpoint, records five
+exchanges through the proxy (JSON, an SSE stream, a request whose header is sent
+twice, and a gzipped answer), kills the endpoint so the port refuses
+connections, starts replay, and compares status, headers and payload bytes for
+every response. It also asserts the redaction grep over the whole cassette tree
+finds nothing, and that a request that was never recorded gets a loud 409 with
+near misses:
 
     $ python tools/drill.py
     tapedeck drill - record, kill the upstream, replay
 
-    stub upstream        http://127.0.0.1:63448
-    recording proxy      http://127.0.0.1:63449
+    stub upstream        http://127.0.0.1:57013
+    recording proxy      http://127.0.0.1:57014
       recorded 3/3 through the proxy                       ok
-      upstream killed; port refuses connections            ok  port 63448
-    replay endpoint      http://127.0.0.1:63458
-      replay byte-for-byte (json, 206 bytes)               ok  status 200, headers same
+      recorded two extra probes                            ok  155 bytes gzipped
+      upstream killed; port refuses connections            ok  port 57013
+    replay endpoint      http://127.0.0.1:49445
+      replay byte-for-byte (json, 216 bytes)               ok  status 200, headers same
       replay byte-for-byte (sse, 353 bytes)                ok  status 200, headers same
-      replay byte-for-byte (json, 206 bytes)               ok  status 200, headers same
-      cassette holds 3 exchanges                           ok  3 rows
+      replay byte-for-byte (json, 216 bytes)               ok  status 200, headers same
+      cassette holds 5 exchanges                           ok  5 rows
       one exchange marked streamed                         ok
-      usage measured on all three                          ok
+      usage measured on every exchange                     ok  5 of 5
+      gzipped response replays byte for byte               ok  155 bytes
+      gzip did not hide the usage                          ok  usage_kind=measured
+      a header sent twice reached the upstream twice       ok  upstream saw 2
       miss is a loud 409 with near misses                  ok  status 409, 3 near
-      miss never reached the dead upstream                 ok  3 requests seen before shutdown
-      redaction: no credential anywhere in the cassette    ok  8 files scanned, 0 hits
+      miss never reached the dead upstream                 ok  5 requests seen before shutdown
+      redaction: no credential anywhere in the cassette    ok  12 files scanned, 0 hits
 
-    PASS 11/11
+    PASS 15/15
 
 ## What a cassette is
 

@@ -113,6 +113,9 @@ def render_page(data):
     if PLACEHOLDER not in template:
         raise SystemExit("build: template has no %s marker" % PLACEHOLDER)
     block = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    # A recorded body could contain "</script>"; inside a script tag that would
+    # close the block early. Escaping the slash is invisible to JSON.
+    block = block.replace("</", "<\\/")
     return template.replace(PLACEHOLDER, block)
 
 

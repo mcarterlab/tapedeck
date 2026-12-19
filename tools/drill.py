@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from tapedeck import cassette as cassette_mod  # noqa: E402
+from tapedeck import fingerprint as fp  # noqa: E402
 from tapedeck import proxy  # noqa: E402
 
 SECRET_BEARER = "sk-drill-BEARER-9f3a2b7c"
@@ -98,9 +99,14 @@ class StubHandler(BaseHTTPRequestHandler):
             self._json()
 
     def _json(self):
-        data = json.dumps(RESPONSE_PLAIN, sort_keys=True).encode("utf-8")
+        body = dict(RESPONSE_PLAIN)
+        body["dup"] = len(self.headers.get_all("X-Dup") or [])
+        data = json.dumps(body, sort_keys=True).encode("utf-8")
         self.send_response_only(200, "OK")
         self.send_header("Content-Type", "application/json")
+        if self.headers.get("X-Want-Gzip"):
+            data = gzip.compress(data, mtime=0)
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -119,6 +125,23 @@ class StubHandler(BaseHTTPRequestHandler):
             time.sleep(0.05)
         self.wfile.write(b"0\r\n\r\n")
         self.wfile.flush()
+
+
+def _raw(port, path, body, header_lines):
+    """One request over a bare socket, so duplicate headers can be sent on purpose."""
+    head = ["POST %s HTTP/1.1" % path, "Host: 127.0.0.1:%d" % port]
+    head.extend(header_lines)
+    head.append("Content-Length: %d" % len(body))
+    raw = ("\r\n".join(head) + "\r\n\r\n").encode("ascii") + body
+    with socket.create_connection(("127.0.0.1", port), timeout=20) as sock:
+        sock.sendall(raw)
+        chunks = []
+        while True:
+            piece = sock.recv(65536)
+            if not piece:
+                break
+            chunks.append(piece)
+    return b"".join(chunks)
 
 
 def _serve(server):
@@ -207,10 +230,28 @@ def run(keep=False, quiet=False):
             recorded.append((status, headers, data))
         check("recorded 3/3 through the proxy", all(item[0] == 200 for item in recorded))
 
+        # Two probes a sloppy proxy would fail: a header sent twice, and a gzipped
+        # answer. Both go in while the upstream is still alive.
+        dup_body = json.dumps({"model": "drill-model", "probe": "duplicate headers"}, sort_keys=True).encode()
+        _raw(
+            record_port,
+            "/v1/chat/completions",
+            dup_body,
+            ["Content-Type: application/json", "X-Dup: one", "X-Dup: two"],
+        )
+        gzip_request = {
+            "model": "drill-model",
+            "messages": [{"role": "user", "content": "gzipped answer"}],
+        }
+        gzip_status, gzip_headers, gzip_data = _call(
+            record_port, "/v1/chat/completions", gzip_request, {"X-Want-Gzip": "1"}
+        )
+        check("recorded two extra probes", gzip_status == 200, "%d bytes gzipped" % len(gzip_data))
+
         # Let the record handler finish writing before the cassette is read.
         for _ in range(100):
             with cassette_mod.Cassette(cassette_dir) as store:
-                if len(store.rows()) >= 3:
+                if len(store.rows()) >= 5:
                     break
             time.sleep(0.02)
 
@@ -247,11 +288,45 @@ def run(keep=False, quiet=False):
 
         with cassette_mod.Cassette(cassette_dir) as store:
             rows = store.rows()
-        check("cassette holds 3 exchanges", len(rows) == 3, "%d rows" % len(rows))
+            gzip_row = store.lookup(
+                fp.fingerprint(
+                    "POST",
+                    "/v1/chat/completions",
+                    json.dumps(gzip_request, sort_keys=True).encode(),
+                )
+            )
+            dup_row = store.lookup(
+                fp.fingerprint("POST", "/v1/chat/completions", dup_body)
+            )
+            dup_payload = store.body(dup_row) if dup_row else b""
+        check("cassette holds 5 exchanges", len(rows) == 5, "%d rows" % len(rows))
         streamed = [row for row in rows if row["streamed"]]
         check("one exchange marked streamed", len(streamed) == 1)
         measured = [row for row in rows if row["usage_kind"] == "measured"]
-        check("usage measured on all three", len(measured) == 3)
+        check("usage measured on every exchange", len(measured) == len(rows), "%d of %d" % (len(measured), len(rows)))
+
+        g_status, g_headers, g_body = _call(replay_port, "/v1/chat/completions", gzip_request)
+        check(
+            "gzipped response replays byte for byte",
+            g_status == gzip_status
+            and g_body == gzip_data
+            and _filtered(g_headers) == _filtered(gzip_headers),
+            "%d bytes" % len(gzip_data),
+        )
+        check(
+            "gzip did not hide the usage",
+            bool(gzip_row) and gzip_row["usage_kind"] == "measured",
+            "usage_kind=%s" % (gzip_row["usage_kind"] if gzip_row else "missing"),
+        )
+        try:
+            dup_seen = json.loads(dup_payload.decode("utf-8")).get("dup") if dup_payload else None
+        except (ValueError, UnicodeDecodeError):
+            dup_seen = None
+        check(
+            "a header sent twice reached the upstream twice",
+            dup_seen == 2,
+            "upstream saw %r" % (dup_seen,),
+        )
 
         # A request that was never recorded must fail loudly, and name the near misses.
         status, _headers, data = _call(
@@ -269,7 +344,7 @@ def run(keep=False, quiet=False):
         )
         check(
             "miss never reached the dead upstream",
-            StubHandler.requests_seen == 3,
+            StubHandler.requests_seen == 5,
             "%d requests seen before shutdown" % StubHandler.requests_seen,
         )
 

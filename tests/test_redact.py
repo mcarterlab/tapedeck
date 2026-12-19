@@ -17,6 +17,10 @@ class Headers(unittest.TestCase):
         pairs = redact.redact_headers([("proxy-authorization", "Basic abc")])
         self.assertEqual(pairs[0][1], redact.REDACTED)
 
+    def test_session_cookies_are_masked(self):
+        pairs = redact.redact_headers([("Cookie", "session=abc123"), ("Set-Cookie", "sid=xyz")])
+        self.assertEqual([value for _name, value in pairs], [redact.REDACTED, redact.REDACTED])
+
     def test_ordinary_headers_survive(self):
         pairs = redact.redact_headers([("Content-Type", "application/json"), ("X-Trace", "abc")])
         self.assertEqual(pairs, [("Content-Type", "application/json"), ("X-Trace", "abc")])

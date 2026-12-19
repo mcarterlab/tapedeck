@@ -8,6 +8,7 @@ never a pass-through.
 """
 
 import datetime
+import gzip
 import http.client
 import http.server
 import json
@@ -15,6 +16,7 @@ import socket
 import sys
 import time
 import urllib.parse
+import zlib
 
 from . import cassette as cassette_mod
 from . import fingerprint as fp
@@ -37,6 +39,27 @@ HOP_BY_HOP = frozenset(
 )
 
 REPLAY_MISS_STATUS = 409
+
+
+def parseable_body(payload, content_encoding):
+    """A copy of the body for reading usage fields — never the bytes we store.
+
+    A compressed response is still stored exactly as it arrived; only the copy
+    the ledger parses is decompressed, so a gzip-enabled endpoint does not
+    silently read as "no usage".
+    """
+    encoding = (content_encoding or "").lower()
+    if "gzip" in encoding:
+        try:
+            return gzip.decompress(payload)
+        except (OSError, EOFError):
+            return payload
+    if "deflate" in encoding:
+        try:
+            return zlib.decompress(payload)
+        except zlib.error:
+            return payload
+    return payload
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -91,6 +114,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def do_DELETE(self):
         self._dispatch()
 
+    def do_HEAD(self):
+        self._dispatch()
+
+    def do_OPTIONS(self):
+        self._dispatch()
+
 
 class RecordHandler(_Handler):
     """Forward one request upstream, stream the answer, keep a copy."""
@@ -119,14 +148,20 @@ class RecordHandler(_Handler):
         started = time.perf_counter()
         if server.upstream_scheme == "https":
             conn = http.client.HTTPSConnection(
-                server.upstream_host, server.upstream_port, timeout=server.timeout
+                server.upstream_host, server.upstream_port, timeout=server.upstream_timeout
             )
         else:
             conn = http.client.HTTPConnection(
-                server.upstream_host, server.upstream_port, timeout=server.timeout
+                server.upstream_host, server.upstream_port, timeout=server.upstream_timeout
             )
         try:
-            conn.request(self.command, self.path, body=body or None, headers=dict(headers))
+            # putheader per pair rather than a dict, so a header the client sent
+            # twice arrives twice. A proxy that silently collapses duplicates is
+            # rewriting the request.
+            conn.putrequest(self.command, self.path, skip_host=True, skip_accept_encoding=True)
+            for name, value in headers:
+                conn.putheader(name, value)
+            conn.endheaders(body or None)
             response = conn.getresponse()
         except Exception as exc:  # upstream down, DNS, TLS, timeout
             conn.close()
@@ -136,10 +171,12 @@ class RecordHandler(_Handler):
         try:
             response_headers = response.getheaders()
             content_type = ""
+            content_encoding = ""
             for name, value in response_headers:
                 if name.lower() == "content-type":
                     content_type = value
-                    break
+                elif name.lower() == "content-encoding":
+                    content_encoding = value
             upstream_length = response.getheader("Content-Length")
             upstream_te = (response.getheader("Transfer-Encoding") or "").lower()
 
@@ -195,7 +232,7 @@ class RecordHandler(_Handler):
             except (ValueError, UnicodeDecodeError):
                 model = None
 
-        extracted = usage_mod.extract(payload, content_type, streamed)
+        extracted = usage_mod.extract(parseable_body(payload, content_encoding), content_type, streamed)
         if not model:
             model = extracted["model"]
         spend, cost_kind = prices.cost(model, extracted["tokens_in"], extracted["tokens_out"])
@@ -309,6 +346,7 @@ class RecordProxy(http.server.ThreadingHTTPServer):
 
     verbose = False
     recorded = 0
+    upstream_timeout = 600.0
 
 
 class ReplayProxy(http.server.ThreadingHTTPServer):
@@ -359,7 +397,7 @@ def serve_record(
     server.upstream_port = upstream_port
     server.upstream_host_header = host_header
     server.session = session
-    server.timeout = timeout
+    server.upstream_timeout = timeout
     server.verbose = verbose
     return server
 
