@@ -12,11 +12,12 @@ no network.
     replaying   app  ->  tapedeck replay  ->  the cassette on disk
                             no endpoint, no network, no spend
 
-![four exchanges recorded, the same four replayed identical](docs/replay.svg)
+[![four exchanges recorded, the same four replayed identical — click to replay one in the live page](docs/replay.svg)](https://mcarterlab.github.io/tapedeck/)
 
 **Live demo:** <https://mcarterlab.github.io/tapedeck/> — the shipped cassette
 replayed in the page, exchange by tab, with the ledger underneath. Nothing to
-install, no model, no network.
+install, no model, no network. The image above is the static figure; the page is
+where the replay actually runs.
 
 Replay is the headline. The spend ledger falls out of the same file, because
 you cannot replay what you did not record, and what you recorded already
