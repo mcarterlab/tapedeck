@@ -175,7 +175,7 @@ def _scan_for_secrets(root):
 
 
 def run(keep=False, quiet=False):
-    root = tempfile.mkdtemp(prefix="tapedeck-drill-")
+    root = tempfile.mkdtemp(prefix="tapedeck-drill-", dir=os.environ.get("TMPDIR") or None)
     cassette_dir = os.path.join(root, "cassette")
     checks = []
     lines = []

@@ -91,6 +91,12 @@ def render(summary, meta=None):
         ' style="width:%d%%"></span></td></tr>'
         % (summary["unpriced"], 100 if summary["unpriced"] else 0)
     )
+    unmeasured = summary.get("unmeasured", 0)
+    if unmeasured:
+        parts.append(
+            "<tr><td>without usage</td><td class=num>%d</td><td class=bar"
+            "><span class='bar miss' style=\"width:100%%\"></span></td></tr>" % unmeasured
+        )
     parts.append("</table>")
 
     parts.append("<h2>by model</h2>")
