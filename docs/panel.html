@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tapedeck - local-demo</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px; background: #0e1116; color: #d7dde5;
+       font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .02em; }
+p.sub { margin: 0 0 28px; color: #7d8894; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .14em;
+     color: #7d8894; margin: 32px 0 10px; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; max-width: 900px; }
+th { text-align: left; font-weight: 600; color: #7d8894; font-size: 12px;
+     padding: 4px 10px 4px 0; border-bottom: 1px solid #232a33; }
+td { padding: 5px 10px 5px 0; border-bottom: 1px solid #171d24; white-space: nowrap; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.bar { width: 40%; }
+span.bar { display: block; height: 8px; background: #4f8ef7; min-width: 2px; }
+span.bar.est { background: #c08a2e; }
+.miss { color: #d0604a; }
+.note { color: #7d8894; margin-top: 26px; font-size: 12px; }
+</style>
+</head><body>
+<h1>tapedeck</h1>
+<p class=sub>local-demo &middot; 4 exchanges &middot; 2026-12-19 .. 2026-12-19 &middot; upstream http://127.0.0.1:11434</p>
+<h2>spend</h2>
+<table><tr><th>kind</th><th class=num>usd</th><th>share</th></tr>
+<tr><td>measured</td><td class=num>$0.0000</td><td class=bar><span class="bar" style="width:0%"></span></td></tr>
+<tr><td>estimated</td><td class=num>$0.0000</td><td class=bar><span class="bar est" style="width:0%"></span></td></tr>
+<tr><td>unpriced</td><td class=num>0</td><td class=bar><span class='bar miss' style="width:0%"></span></td></tr>
+</table>
+<h2>by model</h2>
+<table><tr><th>model</th><th class=num>ex</th><th class=num>tok in</th><th class=num>tok out</th><th class=num>cost</th><th>volume</th></tr>
+<tr><td>qwen3.5:9b-64k</td><td class=num>4</td><td class=num>67</td><td class=num>36</td><td class=num>$0.0000</td><td class=bar><span class="bar" style="width:100%"></span></td></tr>
+</table>
+<h2>by day</h2>
+<table><tr><th>day</th><th class=num>ex</th><th class=num>tok in</th><th class=num>tok out</th><th class=num>cost</th></tr>
+<tr><td>2026-12-19</td><td class=num>4</td><td class=num>67</td><td class=num>36</td><td class=num>$0.0000</td></tr>
+</table>
+<h2>usage accounting</h2>
+<table><tr><th>kind</th><th class=num>exchanges</th></tr>
+<tr><td>measured</td><td class=num>3</td></tr>
+<tr><td>partial</td><td class=num>0</td></tr>
+<tr><td>absent</td><td class=num>1</td></tr>
+</table>
+<p class=note>Generated from the cassette index by <code>tapedeck panel</code>. Tokens are the endpoint's own usage fields; where it reported none the row is <em>absent</em> and nothing was estimated.</p>
+</body></html>

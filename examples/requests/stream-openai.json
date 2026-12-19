@@ -1,0 +1,8 @@
+{
+  "model": "qwen3.5:9b-64k",
+  "messages": [
+    {"role": "user", "content": "Name three colours, comma separated."}
+  ],
+  "stream": true,
+  "max_tokens": 60
+}

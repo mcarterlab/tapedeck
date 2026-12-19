@@ -1,0 +1,9 @@
+{
+  "model": "qwen3.5:9b-64k",
+  "messages": [
+    {"role": "user", "content": "One word: the opposite of record?"}
+  ],
+  "stream": false,
+  "think": false,
+  "options": {"num_predict": 16}
+}

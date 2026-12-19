@@ -1,0 +1,8 @@
+{
+  "created": "2026-12-19T05:19:35+00:00",
+  "format": 1,
+  "label": "local-demo",
+  "tool": "tapedeck",
+  "upstream": "http://127.0.0.1:11434",
+  "version": "0.1.0"
+}
