@@ -106,7 +106,7 @@ be safe to commit — gate 3 below checks the shipped one.
 
 ## Verification
 
-    python -m unittest discover -s tests      # 43 tests
+    python -m unittest discover -s tests      # 46 tests
     python tools/drill.py                     # record -> kill upstream -> replay
     python tools/gates.py                     # every gate, CI runs this
     python tools/build_demo.py --check        # page + figure match the cassette

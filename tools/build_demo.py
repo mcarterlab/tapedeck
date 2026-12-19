@@ -116,57 +116,92 @@ def render_page(data):
     return template.replace(PLACEHOLDER, block)
 
 
-def render_figure(data):
-    """One dark strip: four exchanges recorded, the same four replayed."""
-    width, height = 960, 250
-    chip_w = 156
-    chips = []
-    for index, item in enumerate(data["payloads"]):
-        x = 96 + index * (chip_w + 12)
-        chips.append(
-            '<rect x="%d" y="150" width="%d" height="34" rx="4" fill="#171d24" stroke="#2b3542"/>'
-            '<text x="%d" y="165" fill="#9fb0c3" font-size="10" font-family="ui-monospace,Menlo,monospace">%s</text>'
-            '<text x="%d" y="178" fill="#4f8ef7" font-size="10" font-family="ui-monospace,Menlo,monospace">%d B  identical</text>'
-            % (x, chip_w, x + 8, item["file"].split("/")[-1][:22], x + 8, item["bytes"])
-        )
-    svg = [
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img"'
-        ' aria-label="record into a cassette, replay the same bytes">' % (width, height, width, height),
+def _esc(text):
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def render_figure(figure_data):
+    """One figure on a single grid: two flows, then the four recorded payloads."""
+    width, height = 960, 380
+    margin = 32
+    inner = width - 2 * margin
+    gap = 48
+    box_w = (inner - 2 * gap) // 3
+    card_gap = 14
+    card_w = (inner - 3 * card_gap) // 4
+
+    out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d"'
+        ' role="img" aria-label="record into a cassette, replay the same bytes">'
+        % (width, height, width, height),
         '<rect width="100%" height="100%" fill="#0e1116"/>',
-        '<g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="12">',
-        '<text x="32" y="34" fill="#7d8894" font-size="10" letter-spacing="2">RECORD</text>',
-        '<rect x="32" y="48" width="112" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>',
-        '<text x="54" y="68" fill="#d7dde5">your app</text>',
-        '<path d="M144 64 H196" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>',
-        '<rect x="196" y="48" width="176" height="32" rx="4" fill="#101822" stroke="#4f8ef7"/>',
-        '<text x="214" y="68" fill="#d7dde5">tapedeck serve</text>',
-        '<path d="M372 64 H424" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>',
-        '<rect x="424" y="48" width="176" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>',
-        '<text x="442" y="68" fill="#d7dde5">Ollama / vLLM / API</text>',
-        '<text x="32" y="112" fill="#7d8894" font-size="10" letter-spacing="2">REPLAY - NO NETWORK</text>',
-        '<rect x="32" y="126" width="112" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>',
-        '<text x="54" y="146" fill="#d7dde5">your app</text>',
-        '<path d="M144 142 H196" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>',
-        '<rect x="196" y="126" width="176" height="32" rx="4" fill="#101822" stroke="#4f8ef7"/>',
-        '<text x="214" y="146" fill="#d7dde5">tapedeck replay</text>',
-        '<path d="M372 142 H424" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>',
-        '<rect x="424" y="126" width="176" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>',
-        '<text x="442" y="146" fill="#d7dde5">the cassette on disk</text>',
-        '<text x="32" y="196" fill="#7d8894" font-size="10" letter-spacing="2">%d EXCHANGES, %d BYTES, REPLAYED BYTE FOR BYTE</text>'
-        % (data["exchanges"], data["bytes"]),
+        '<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">',
     ]
-    svg.extend(chips)
-    svg.append(
-        '<text x="32" y="226" fill="#7d8894" font-size="10">measured %s against Ollama %s - see demo/cassette and demo/run/</text>'
-        % (data.get("day") or "", data.get("model") or "")
+
+    def label(y, text):
+        out.append(
+            '<text x="%d" y="%d" fill="#7d8894" font-size="11" letter-spacing="2.4">%s</text>'
+            % (margin, y, _esc(text))
+        )
+
+    def flow(y, boxes):
+        for index, text in enumerate(boxes):
+            x = margin + index * (box_w + gap)
+            accent = index == 1
+            out.append(
+                '<rect x="%d" y="%d" width="%d" height="44" rx="6" fill="%s" stroke="%s"/>'
+                % (x, y, box_w, "#101a26" if accent else "#161c24", "#4f8ef7" if accent else "#2b3542")
+            )
+            out.append(
+                '<text x="%d" y="%d" fill="#d7dde5" font-size="13" dominant-baseline="middle">%s</text>'
+                % (x + 16, y + 23, _esc(text))
+            )
+            if index < 2:
+                out.append(
+                    '<path d="M%d %d H%d" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>'
+                    % (x + box_w + 8, y + 22, x + box_w + gap - 8)
+                )
+
+    label(32, "RECORD")
+    flow(46, ["your app", "tapedeck serve", "Ollama / vLLM / hosted"])
+
+    label(126, "REPLAY - NO NETWORK")
+    flow(140, ["your app", "tapedeck replay", "the cassette on disk"])
+
+    label(222, "THE CASSETTE - WHAT REPLAY SERVED")
+
+    for index, item in enumerate(figure_data["payloads"]):
+        x = margin + index * (card_w + card_gap)
+        name = item["file"].split("/")[-1]
+        out.append(
+            '<rect x="%d" y="234" width="%d" height="52" rx="5" fill="#131920" stroke="#2b3542"/>'
+            % (x, card_w)
+        )
+        out.append(
+            '<text x="%d" y="256" fill="#d7dde5" font-size="12">%s</text>'
+            % (x + 12, _esc(name))
+        )
+        out.append(
+            '<text x="%d" y="274" fill="#4f8ef7" font-size="12">%d B  identical</text>'
+            % (x + 12, item["bytes"])
+        )
+
+    out.append(
+        '<text x="%d" y="328" fill="#7d8894" font-size="11" letter-spacing="2.4">'
+        "%d EXCHANGES, %d BYTES, REPLAYED BYTE FOR BYTE</text>"
+        % (margin, figure_data["exchanges"], figure_data["bytes"])
     )
-    svg.append("</g>")
-    svg.append(
+    out.append(
+        '<text x="%d" y="356" fill="#7d8894" font-size="11">measured %s against Ollama %s - see demo/cassette and demo/run/</text>'
+        % (margin, _esc(figure_data.get("day") or ""), _esc(figure_data.get("model") or ""))
+    )
+    out.append("</g>")
+    out.append(
         '<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"'
         ' orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#3a4553"/></marker></defs>'
     )
-    svg.append("</svg>")
-    return "\n".join(svg) + "\n"
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
 
 
 def build():
