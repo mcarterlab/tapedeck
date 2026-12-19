@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tapedeck — record the traffic, replay the bytes</title>
+<meta name="description" content="An HTTP proxy that records every exchange with a model endpoint into a cassette, and replays it byte for byte with no network. Standard library only.">
+<meta property="og:title" content="tapedeck">
+<meta property="og:description" content="Record a model endpoint's traffic into a cassette, then replay it byte for byte with no network.">
+<style>
+  :root{
+    --bg:#0e1116; --panel:#12161d; --line:#232a33; --rule:#171d24;
+    --ink:#d7dde5; --ink-2:#9fb0c3; --muted:#7d8894; --accent:#4f8ef7; --warn:#d0604a;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#0e1116;color:var(--ink);
+       font:15px/1.65 var(--mono);-webkit-text-size-adjust:100%}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline;text-underline-offset:3px}
+  .sheet{max-width:960px;margin:0 auto;padding:28px 24px 80px}
+  .mast{display:flex;justify-content:space-between;align-items:baseline;gap:16px;
+        border-bottom:1px solid var(--line);padding-bottom:10px;
+        font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .mast .r a{letter-spacing:.08em}
+  h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.01em;margin:34px 0 14px;font-weight:600}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lede{max-width:62ch;color:var(--ink-2);margin:0 0 8px;font-size:15px}
+  .lede b{color:var(--ink);font-weight:600}
+  .figure{margin:26px 0 6px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0b0e13}
+  .figure img{display:block;width:100%;height:auto}
+  .cap{color:var(--muted);font-size:11px;letter-spacing:.06em;margin:8px 0 0}
+  h2{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);
+     font-weight:600;margin:44px 0 12px;border-bottom:1px solid var(--rule);padding-bottom:6px}
+  .demo{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .tabs{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+  .tabs button{flex:1 1 180px;background:var(--panel);border:0;color:var(--ink-2);
+    font:inherit;font-size:12px;padding:10px 12px;cursor:pointer;text-align:left}
+  .tabs button[aria-selected="true"]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+  .tabs button:hover{color:var(--ink)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;
+       border-bottom:1px solid var(--rule);font-size:12px;color:var(--muted)}
+  .bar .sp{flex:1}
+  button.go{background:#17304f;border:1px solid #2c5b96;color:#dce8fb;font:inherit;font-size:12px;
+    padding:6px 12px;border-radius:4px;cursor:pointer}
+  button.go:hover{background:#1d3c63}
+  button.go:disabled{opacity:.45;cursor:default}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink-2);
+    font:inherit;font-size:12px;padding:6px 12px;border-radius:4px;cursor:pointer}
+  button.ghost:hover{border-color:var(--warn);color:#f0b1a4}
+  pre.wire{margin:0;padding:14px 16px;min-height:260px;max-height:420px;overflow:auto;
+    white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.55;color:#bcd0e4}
+  pre.wire .meta{color:var(--muted)}
+  pre.wire .hit{color:#8fd6a2}
+  pre.wire .miss{color:#f0a08d}
+  .foot{display:flex;flex-wrap:wrap;gap:16px;padding:9px 12px;border-top:1px solid var(--rule);
+        font-size:11px;color:var(--muted)}
+  .foot b{color:var(--ink-2);font-weight:500}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.08em;
+     text-transform:uppercase;padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}
+  td{padding:6px 10px 6px 0;border-bottom:1px solid var(--rule);white-space:nowrap}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.last{border-bottom:0;color:var(--muted)}
+  ul.rules{list-style:none;padding:0;margin:0;max-width:74ch}
+  ul.rules li{padding:8px 0 8px 18px;border-bottom:1px solid var(--rule);position:relative;color:var(--ink-2)}
+  ul.rules li:before{content:"—";position:absolute;left:0;color:var(--muted)}
+  ul.rules b{color:var(--ink);font-weight:600}
+  pre.cmd{background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+          overflow:auto;font-size:12.5px;color:#bcd0e4;margin:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:720px){.two{grid-template-columns:1fr}}
+  footer{margin-top:52px;border-top:1px solid var(--line);padding-top:12px;
+         font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .note{color:var(--muted);font-size:12px;max-width:74ch}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <div class="mast">
+    <span>tapedeck · v0.1 · standard library only</span>
+    <span class="r"><a href="https://github.com/mcarterlab/tapedeck">source ↗</a> &nbsp; <a href="panel.html">the panel ↗</a></span>
+  </div>
+
+  <h1>Record the traffic.<br><em>Replay the bytes.</em></h1>
+  <p class="lede">An HTTP proxy that sits in front of a model endpoint and writes every exchange to a
+  cassette — then serves that cassette back, byte for byte, with no endpoint, no network and no spend.
+  <b>Replay is the headline; the spend ledger is the pane.</b></p>
+
+  <div class="figure">
+    <img src="replay.svg" alt="record: app to tapedeck serve to endpoint; replay: app to tapedeck replay to the cassette">
+  </div>
+  <p class="cap" id="cap">recorded against Ollama · replayed identical</p>
+
+  <h2>Watch one come back</h2>
+  <div class="demo">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="bar">
+      <button class="go" id="play">▶ replay this exchange</button>
+      <button class="ghost" id="miss">ask for one that was never recorded</button>
+      <span class="sp"></span>
+      <span id="status">idle</span>
+    </div>
+    <pre class="wire" id="wire"><span class="meta">pick an exchange above, then replay it. the bytes below are the recorded ones.</span></pre>
+    <div class="foot">
+      <span><b>status</b> <span id="f-status">—</span></span>
+      <span><b>bytes</b> <span id="f-bytes">—</span></span>
+      <span><b>sha256</b> <span id="f-sha">—</span></span>
+      <span><b>recorded in</b> <span id="f-file">—</span></span>
+    </div>
+  </div>
+  <p class="note" style="margin-top:10px">This page is a <em>playback of the committed files</em> in
+  <code>demo/run/</code>, not a proxy running in your browser — a static page cannot be one, and this
+  page will not pretend. The proof that replay is byte-identical is a command: <code>python tools/drill.py</code>
+  records, kills the upstream, replays and diffs every byte.</p>
+
+  <h2>The ledger, from the same cassette</h2>
+  <div class="two">
+    <table>
+      <tr><th>exchange</th><th class="num">in</th><th class="num">out</th><th class="num">cost</th></tr>
+      <tr><td><span id="led-model">—</span> · <span id="led-ex">—</span> exchanges</td><td class="num" id="led-in">—</td><td class="num" id="led-out">—</td><td class="num">$0.0000</td></tr>
+      <tr><td class="last">measured on the endpoint's own counters</td><td class="num last"><span id="led-measured">—</span> measured</td><td class="num last"><span id="led-absent">—</span> absent</td><td class="num last">local = $0</td></tr>
+    </table>
+    <table>
+      <tr><th>what the refusal rule does</th><th>here</th></tr>
+      <tr><td>no usage reported</td><td>1 row says <em>absent</em>, estimates nothing</td></tr>
+      <tr><td>model not in the price table</td><td>unpriced, not guessed</td></tr>
+      <tr><td>request not in the cassette</td><td class="last">409, names the near misses</td></tr>
+    </table>
+  </div>
+
+  <h2>The rule, in four lines</h2>
+  <ul class="rules">
+    <li><b>Where it cannot measure, it says so.</b> Tokens are the endpoint's own fields; nothing is estimated.</li>
+    <li><b>Where it cannot match, it fails loudly.</b> A miss is a 409 naming the closest recordings, never a quiet trip to the network.</li>
+    <li><b>Where it cannot price, it says unpriced.</b> The price table is local; no model is interpolated.</li>
+    <li><b>It never rewrites a body.</b> What went in is what comes back, and what is on disk is that same payload.</li>
+  </ul>
+
+  <h2>Run it</h2>
+  <pre class="cmd">python -m tapedeck serve  --cassette ./cassette --upstream http://127.0.0.1:11434 --port 8891
+#   point your app at 127.0.0.1:8891, then Ctrl-C
+
+python -m tapedeck replay --cassette ./cassette --port 8892
+python -m tapedeck report --cassette ./cassette
+python -m tapedeck panel  --cassette ./cassette --out panel.html</pre>
+
+  <footer>
+    <span>MIT · no runtime dependencies · loopback only by default</span>
+    <span><a href="https://github.com/mcarterlab/tapedeck">github.com/mcarterlab/tapedeck</a></span>
+  </footer>
+</div>
+
+<script id="data" type="application/json">/*__TAPEDECK_DATA__*/</script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById("data").textContent);
+  var tabs = document.getElementById("tabs");
+  var wire = document.getElementById("wire");
+  var statusEl = document.getElementById("status");
+  var fields = {
+    status: document.getElementById("f-status"),
+    bytes: document.getElementById("f-bytes"),
+    sha: document.getElementById("f-sha"),
+    file: document.getElementById("f-file")
+  };
+  var current = 0;
+  var running = false;
+
+  function esc(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function bytesOf(item) {
+    var raw = atob(item.response);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  function segments(item, bytes) {
+    var delimiter = item.content_type.indexOf("event-stream") >= 0 ||
+                    item.content_type.indexOf("ndjson") >= 0;
+    var cuts = [];
+    if (delimiter) {
+      var start = 0;
+      for (var i = 0; i + 1 < bytes.length; i++) {
+        if (bytes[i] === 10 && bytes[i + 1] === 10) {
+          cuts.push(bytes.slice(start, i + 2));
+          start = i + 2;
+          i++;
+        }
+      }
+      if (start < bytes.length) cuts.push(bytes.slice(start));
+      return cuts;
+    }
+    var parts = 6, size = Math.ceil(bytes.length / parts);
+    for (var j = 0; j < bytes.length; j += size) cuts.push(bytes.slice(j, j + size));
+    return cuts;
+  }
+
+  function decoder() {
+    if (window.TextDecoder) return new TextDecoder("utf-8");
+    return { decode: function (arr) {
+      var s = "";
+      for (var i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+      return s;
+    }};
+  }
+
+  function select(index) {
+    current = index;
+    var item = data.payloads[index];
+    var tabsEls = tabs.querySelectorAll("button");
+    for (var i = 0; i < tabsEls.length; i++) {
+      tabsEls[i].setAttribute("aria-selected", i === index ? "true" : "false");
+    }
+    fields.status.textContent = item.status;
+    fields.bytes.textContent = item.bytes.toLocaleString() + " B";
+    fields.sha.textContent = item.sha256.slice(0, 16) + "…";
+    fields.file.textContent = item.file;
+    wire.innerHTML = '<span class="meta">' + esc(item.path) + " · " + esc(item.content_type) +
+      " · " + item.bytes + " bytes recorded · press replay</span>";
+    statusEl.textContent = "ready";
+  }
+
+  function buildTabs() {
+    data.payloads.forEach(function (item, index) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "tab");
+      button.textContent = (index + 1) + ". " + item.label;
+      button.addEventListener("click", function () { if (!running) select(index); });
+      tabs.appendChild(button);
+    });
+  }
+
+  function play() {
+    if (running) return;
+    var item = data.payloads[current];
+    var bytes = bytesOf(item);
+    var parts = segments(item, bytes);
+    var dec = decoder();
+    var sent = 0, index = 0;
+    var delay = Math.max(12, Math.min(55, 2500 / parts.length));
+    var startedAt = Date.now();
+    running = true;
+    document.getElementById("play").disabled = true;
+    wire.innerHTML = "";
+    statusEl.textContent = "replaying…";
+
+    function step() {
+      // Catch up by elapsed time: a throttled background tab does not stretch
+      // the replay into minutes, it just renders in bigger gulps.
+      var due = Math.floor((Date.now() - startedAt) / delay) + 1;
+      while (index < due && index < parts.length) {
+        var part = parts[index++];
+        sent += part.length;
+        wire.insertAdjacentText("beforeend", dec.decode(part));
+        wire.scrollTop = wire.scrollHeight;
+      }
+      fields.bytes.textContent = sent.toLocaleString() + " / " + item.bytes.toLocaleString() + " B";
+      if (index < parts.length) {
+        setTimeout(step, 20);
+        return;
+      }
+      wire.insertAdjacentHTML("beforeend", '\n<span class="hit">· replay complete — ' +
+        sent + " of " + item.bytes + " bytes · sha256 " + item.sha256.slice(0, 16) + "…</span>");
+      statusEl.textContent = sent === item.bytes ? "identical byte count" : "short read";
+      running = false;
+      document.getElementById("play").disabled = false;
+    }
+    step();
+  }
+
+  function miss() {
+    if (running) return;
+    var miss = data.miss;
+    var body = {
+      error: "cassette miss",
+      detail: "this request was never recorded, and replay never falls through to the network",
+      fingerprint: miss.fingerprint,
+      method: "POST",
+      path: "/api/chat",
+      nearest: miss.nearest
+    };
+    statusEl.textContent = "409 — refused";
+    fields.status.textContent = "409";
+    fields.bytes.textContent = "—";
+    fields.sha.textContent = "—";
+    fields.file.textContent = "not recorded";
+    wire.innerHTML = '<span class="miss">HTTP/1.1 409 Conflict</span>\n' +
+      '<span class="miss">' + esc(JSON.stringify(body, null, 2)) + "</span>";
+  }
+
+  function fillSummary() {
+    document.getElementById("cap").textContent =
+      data.exchanges + " exchanges recorded " + data.day + " against Ollama " + data.model +
+      " · " + data.bytes.toLocaleString() + " bytes · replayed identical";
+    document.getElementById("led-model").textContent = data.model;
+    document.getElementById("led-ex").textContent = data.exchanges;
+    document.getElementById("led-in").textContent = data.tokens_in;
+    document.getElementById("led-out").textContent = data.tokens_out;
+    document.getElementById("led-measured").textContent = data.measured;
+    document.getElementById("led-absent").textContent = data.absent;
+  }
+
+  buildTabs();
+  fillSummary();
+  select(0);
+  document.getElementById("play").addEventListener("click", play);
+  document.getElementById("miss").addEventListener("click", miss);
+})();
+</script>
+</body>
+</html>

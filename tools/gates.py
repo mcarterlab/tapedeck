@@ -5,10 +5,11 @@
      the no-third-party-imports test, and the miss exits non-zero
   2  the replay drill -- record, kill the upstream, replay, byte-for-byte
      including a streamed response, plus the redaction grep and the loud miss
-  3  the shipped cassette carries no unredacted credential
-  4  the panel regenerates byte-for-byte from the shipped cassette
+  3  the shipped cassette has no unredacted credentials
+  4  the ledger panel regenerates byte for byte from that cassette
+  5  the demo page and its figure regenerate byte for byte from it too
 
-Exit code is 0 only when all four pass.
+Exit code is 0 only when every one passes.
 """
 
 import os
@@ -84,12 +85,26 @@ def gate_panel_rebuild():
     return (ok, "%d bytes generated, %d on disk" % (len(generated.encode("utf-8")), len(stored.encode("utf-8"))))
 
 
+def gate_demo_rebuild():
+    if not os.path.isdir(DEMO_CASSETTE):
+        return (False, "no cassette to render")
+    proc = subprocess.run(
+        [sys.executable, os.path.join(HERE, "build_demo.py"), "--check"],
+        cwd=REPO,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    detail = proc.stdout.decode("utf-8", "replace").strip().splitlines()[-1] if proc.stdout else ""
+    return (proc.returncode == 0, detail or "exit %d" % proc.returncode)
+
+
 def main():
     gates = [
         ("unit tests", gate_unit_tests),
         ("replay drill", gate_drill),
         ("shipped cassette redacted", gate_shipped_redaction),
         ("panel regenerates identically", gate_panel_rebuild),
+        ("demo page regenerates identically", gate_demo_rebuild),
     ]
     failed = 0
     print("tapedeck gates\n")
@@ -100,7 +115,7 @@ def main():
             ok, detail = False, "crashed: %r" % (exc,)
         if not ok:
             failed += 1
-        print("  %d  %-32s %-4s %s" % (index, name, "ok" if ok else "FAIL", detail))
+        print("  %d  %-36s %-4s %s" % (index, name, "ok" if ok else "FAIL", detail))
     print("")
     print("PASS %d/%d" % (len(gates) - failed, len(gates)) if not failed else "FAIL %d/%d" % (failed, len(gates)))
     return 0 if failed == 0 else 1

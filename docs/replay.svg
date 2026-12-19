@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 250" width="960" height="250" role="img" aria-label="record into a cassette, replay the same bytes">
+<rect width="100%" height="100%" fill="#0e1116"/>
+<g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="12">
+<text x="32" y="34" fill="#7d8894" font-size="10" letter-spacing="2">RECORD</text>
+<rect x="32" y="48" width="112" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>
+<text x="54" y="68" fill="#d7dde5">your app</text>
+<path d="M144 64 H196" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="196" y="48" width="176" height="32" rx="4" fill="#101822" stroke="#4f8ef7"/>
+<text x="214" y="68" fill="#d7dde5">tapedeck serve</text>
+<path d="M372 64 H424" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="424" y="48" width="176" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>
+<text x="442" y="68" fill="#d7dde5">Ollama / vLLM / API</text>
+<text x="32" y="112" fill="#7d8894" font-size="10" letter-spacing="2">REPLAY - NO NETWORK</text>
+<rect x="32" y="126" width="112" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>
+<text x="54" y="146" fill="#d7dde5">your app</text>
+<path d="M144 142 H196" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="196" y="126" width="176" height="32" rx="4" fill="#101822" stroke="#4f8ef7"/>
+<text x="214" y="146" fill="#d7dde5">tapedeck replay</text>
+<path d="M372 142 H424" stroke="#3a4553" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="424" y="126" width="176" height="32" rx="4" fill="#171d24" stroke="#2b3542"/>
+<text x="442" y="146" fill="#d7dde5">the cassette on disk</text>
+<text x="32" y="196" fill="#7d8894" font-size="10" letter-spacing="2">4 EXCHANGES, 15291 BYTES, REPLAYED BYTE FOR BYTE</text>
+<rect x="96" y="150" width="156" height="34" rx="4" fill="#171d24" stroke="#2b3542"/><text x="104" y="165" fill="#9fb0c3" font-size="10" font-family="ui-monospace,Menlo,monospace">1-plain.json</text><text x="104" y="178" fill="#4f8ef7" font-size="10" font-family="ui-monospace,Menlo,monospace">463 B  identical</text>
+<rect x="264" y="150" width="156" height="34" rx="4" fill="#171d24" stroke="#2b3542"/><text x="272" y="165" fill="#9fb0c3" font-size="10" font-family="ui-monospace,Menlo,monospace">2-stream-ollama.ndjson</text><text x="272" y="178" fill="#4f8ef7" font-size="10" font-family="ui-monospace,Menlo,monospace">1500 B  identical</text>
+<rect x="432" y="150" width="156" height="34" rx="4" fill="#171d24" stroke="#2b3542"/><text x="440" y="165" fill="#9fb0c3" font-size="10" font-family="ui-monospace,Menlo,monospace">3-stream-openai.sse</text><text x="440" y="178" fill="#4f8ef7" font-size="10" font-family="ui-monospace,Menlo,monospace">12996 B  identical</text>
+<rect x="600" y="150" width="156" height="34" rx="4" fill="#171d24" stroke="#2b3542"/><text x="608" y="165" fill="#9fb0c3" font-size="10" font-family="ui-monospace,Menlo,monospace">4-audited.json</text><text x="608" y="178" fill="#4f8ef7" font-size="10" font-family="ui-monospace,Menlo,monospace">332 B  identical</text>
+<text x="32" y="226" fill="#7d8894" font-size="10">measured 2026-12-19 against Ollama qwen3.5:9b-64k - see demo/cassette and demo/run/</text>
+</g>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#3a4553"/></marker></defs>
+</svg>

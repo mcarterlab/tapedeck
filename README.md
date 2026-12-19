@@ -1,5 +1,7 @@
 # tapedeck
 
+[![gates](https://github.com/mcarterlab/tapedeck/actions/workflows/gates.yml/badge.svg)](https://github.com/mcarterlab/tapedeck/actions/workflows/gates.yml)
+
 A proxy that records every request and response between your app and a model
 endpoint, and a server that plays those recordings back — byte for byte, with
 no network.
@@ -9,6 +11,12 @@ no network.
 
     replaying   app  ->  tapedeck replay  ->  the cassette on disk
                             no endpoint, no network, no spend
+
+![four exchanges recorded, the same four replayed identical](docs/replay.svg)
+
+**Live demo:** <https://mcarterlab.github.io/tapedeck/> — the shipped cassette
+replayed in the page, exchange by tab, with the ledger underneath. Nothing to
+install, no model, no network.
 
 Replay is the headline. The spend ledger falls out of the same file, because
 you cannot replay what you did not record, and what you recorded already
@@ -73,7 +81,8 @@ the recorded ones, including the streamed request.
 
 `python -m tapedeck panel --cassette demo/cassette --out panel.html` renders the
 same numbers as one static page, drawn from the index (the shipped example is
-`docs/panel.html`).
+`docs/panel.html`). `https://mcarterlab.github.io/tapedeck/` carries the page
+and the panel, both built by `tools/build_demo.py` from that same cassette.
 
 ## The refusal rule
 
@@ -99,7 +108,8 @@ be safe to commit — gate 3 below checks the shipped one.
 
     python -m unittest discover -s tests      # 43 tests
     python tools/drill.py                     # record -> kill upstream -> replay
-    python tools/gates.py                     # all four gates, CI runs this
+    python tools/gates.py                     # every gate, CI runs this
+    python tools/build_demo.py --check        # page + figure match the cassette
 
 The drill is the one that matters: it starts a stub endpoint, records three
 exchanges through the proxy (one JSON, one SSE stream, one more JSON), kills
